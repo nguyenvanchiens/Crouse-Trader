@@ -312,7 +312,7 @@ export function FundingTool() {
 // Mức tối thiểu tính theo USDT và bước khối lượng (Binance USDⓈ-M, tra 26/12/2026). Lệnh nhỏ nhất phụ thuộc giá: 50 USDT với BTC 49.000 là 0,002 BTC, tức 98 USDT.
 const PAIRS = [['btc', 'BTC', 50, 0.001], ['eth', 'ETH', 20, 0.001], ['alt', 'SOL, BNB, XRP, DOGE', 5, 0], ['custom', 'Khác', null, 0]];
 export function OrderPlan() {
-  const [v, set, reset] = usePrefs('order-plan', { acc: '200', risk: '1', pair: 'eth', min: '20', entry: '3000', stop: '2955', margin: '10', feeIn: 'maker', mmr: '0,5' });
+  const [v, set, reset] = usePrefs('order-plan', { acc: '200', risk: '1', pair: 'eth', min: '20', entry: '3000', stop: '2955', margin: '30', feeIn: 'maker', mmr: '0,5' });
   const pair = PAIRS.find(p => p[0] === v.pair) || PAIRS[1];
   const acc = num(v.acc), R = acc * num(v.risk) / 100, E = num(v.entry), S = num(v.stop), M = num(v.margin), mmr = num(v.mmr) / 100;
   const least = pair[2] ?? num(v.min), stepC = pair[3], minN = stepC ? Math.ceil(least / E / stepC - 1e-9) * stepC * E : least;
@@ -323,7 +323,7 @@ export function OrderPlan() {
   const notional = Math.max(stepC ? floorStep(want / E, stepC) * E : want, minN);
   const risk = notional * (s + feeRT);
   const lev = notional / M;
-  const levMax = 1 / (3 * s + mmr);
+  const levMax = Math.min(10, 1 / (3 * s + mmr));
   const liqL = Math.ceil(lev);
   const liq = long ? E * (1 - 1 / liqL + mmr) : E * (1 + 1 / liqL - mmr);
   const feeShare = feeRT / s * 100;
@@ -334,7 +334,7 @@ export function OrderPlan() {
   if (valid) {
     if (want < minN) warn.push(`Khối lượng theo rủi ro (${f(want)} USDT) nhỏ hơn mức tối thiểu của sàn (${f(minN)} USDT). Lệnh buộc phải lớn hơn, rủi ro thật tăng lên ${f(risk, 2)} USDT = ${f(risk / acc * 100, 2)}% tài khoản. Hãy dời dừng lỗ gần hơn (nếu cấu trúc cho phép) hoặc chọn cặp có mức tối thiểu thấp hơn, hoặc bỏ lệnh.`);
     if (feeShare > 15) warn.push(`Phí vào + ra chiếm ${f(feeShare, 0)}% số tiền rủi ro. Dừng lỗ quá sát so với phí: dùng khung lớn hơn hoặc vào lệnh bằng limit.`);
-    if (lev > levMax) warn.push(`Với ký quỹ ${f(M)} USDT bạn cần ${f(lev, 1)}x, cao hơn mức an toàn ${f(levMax, 1)}x (thanh lý cách xa ≥ 3 lần dừng lỗ). Tăng ký quỹ của lệnh, không phải tăng rủi ro.`);
+    if (lev > levMax) warn.push(`Với ký quỹ ${f(M)} USDT bạn cần ${f(lev, 1)}x, cao hơn mức trần ${f(levMax, 1)}x (thanh lý cách ít nhất 3 lần khoảng dừng lỗ và không quá 10x). Tăng ký quỹ của lệnh, không phải tăng rủi ro.`);
     if (lev > 20) warn.push('Tài khoản futures mở dưới 30 ngày trên Binance không dùng được đòn bẩy trên 20x (quy định từ 07/12/2025).');
     if (risk / acc > 0.02) warn.push('Rủi ro thật trên 2% tài khoản: vốn quá nhỏ cho cặp và khoảng dừng lỗ này.');
   }
@@ -347,7 +347,7 @@ export function OrderPlan() {
           <Out big label="Giá trị lệnh (danh nghĩa)" value={`${f(notional)} USDT`} note={`${f(notional / E, 4)} coin, ${long ? 'long' : 'short'}`} />
           <Out label="Rủi ro thật nếu chạm dừng lỗ, gồm phí" value={`${f(risk, 2)} USDT (${f(risk / acc * 100, 2)}%)`} tone="stop" />
           <Out label={`Đòn bẩy cần với ký quỹ ${f(M)} USDT`} value={`${f(lev, 1)}x`} tone={lev > levMax ? 'stop' : undefined} />
-          <Out label="Đòn bẩy an toàn tối đa" value={`${f(levMax, 1)}x`} note="Để giá thanh lý cách xa ít nhất 3 lần khoảng dừng lỗ" />
+          <Out label="Đòn bẩy đặt tối đa" value={`${f(levMax, 1)}x`} note="Thanh lý cách ít nhất 3 lần khoảng dừng lỗ, và trần 10x của khóa" />
           <Out label={`Giá thanh lý gần đúng ở ${liqL}x`} value={f(liq, 2)} />
           <Out label="Phí vào + ra chiếm" value={`${f(feeShare, 1)}% của R`} tone={feeShare > 15 ? 'stop' : 'target'} />
           <Out label="Tỷ lệ thắng hoà vốn nếu R:R = 1:2" value={`${f(beWr, 1)}%`} />

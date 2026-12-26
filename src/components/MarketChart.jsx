@@ -96,6 +96,16 @@ export default function MarketChart({ candles, h = 300, tf, emas = [], levels = 
     onLevel(l.id, clamp(l.p + k * (hi - lo) / (e.shiftKey ? 40 : 200)));
   };
 
+  // Chọn điểm bằng bàn phím: trái phải để đi từng nến, lên để chọn giá cao nhất, xuống để chọn giá thấp nhất
+  function pickKey(e) {
+    const i = cur ? cur.i : candles.length - 1, d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], kind = { ArrowUp: 'H', ArrowDown: 'L' }[e.key];
+    if (!d && !kind) return;
+    e.preventDefault();
+    if (kind) { onTap({ i, kind }); return; }
+    const j = Math.min(candles.length - 1, Math.max(0, i + d));
+    setCur({ i: j, y: Y(candles[j].c) });
+  }
+
   const b = candles[cur ? cur.i : candles.length - 1], off = (cur ? cur.i : candles.length - 1) - (candles.length - 1);
   // Giãn các nhãn mức giá để không đè lên nhau
   const placed = useMemo(() => {
@@ -108,10 +118,10 @@ export default function MarketChart({ candles, h = 300, tf, emas = [], levels = 
     <figure className="mchart" ref={ref}>
       <figcaption>
         {tf && <strong>{tf}</strong>}
-        <span className="ohlc num">{off === 0 ? 'Nến cuối' : `${-off} nến trước`}: mở {price(b.o)}, cao {price(b.h)}, thấp {price(b.l)}, đóng {price(b.c)}</span>
+        <span className="ohlc num" aria-live={onTap ? 'polite' : undefined}>{off === 0 ? 'Nến cuối' : `${-off} nến trước`}: mở {price(b.o)}, cao {price(b.h)}, thấp {price(b.l)}, đóng {price(b.c)}</span>
       </figcaption>
       {W > 0 && (
-        <svg ref={svg} width={W} height={h} role="img" aria-label={label || `Biểu đồ nến ${tf || ''}, giá đóng gần nhất ${price(last.c)}`}
+        <svg ref={svg} width={W} height={h} role={onTap ? 'group' : 'img'} tabIndex={onTap ? 0 : undefined} onKeyDown={onTap ? pickKey : undefined} aria-label={onTap ? 'Biểu đồ nến ngày. Phím trái phải để đi từng nến, phím lên để chọn đỉnh, phím xuống để chọn đáy' : label || `Biểu đồ nến ${tf || ''}, giá đóng gần nhất ${price(last.c)}`}
           onPointerMove={move} onPointerLeave={() => setCur(null)} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onClick={tap} className={onTap ? 'tappable' : ''}>
           {grid.at.map((p, i) => <line key={i} className="k-grid" x1="0" x2={R} y1={Y(p)} y2={Y(p)} />)}
           {grid.at.filter((_, i) => !(grid.at.length > 9 && i % 2)).map((p, i) => <text key={i} className="k-ax" x={R + 6} y={Y(p) + 4}>{price(p)}</text>)}

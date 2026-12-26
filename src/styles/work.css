@@ -80,7 +80,7 @@ details[open] > summary::after { transform: rotate(225deg) translate(-3px, -3px)
 .frames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; } .room .frames { padding: 1.25rem 1.25rem 0; }
 .hero-w .frames { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
 @media (max-width: 760px) { .frames { grid-template-columns: minmax(0, 1fr); } }
-.mchart { min-width: 0; } .mchart svg { display: block; touch-action: pan-y; font-family: var(--fn); font-size: 12px; font-variant-numeric: tabular-nums; } .mchart .tappable { cursor: crosshair; }
+.mchart { min-width: 0; } .mchart svg { display: block; touch-action: pan-y; font-family: var(--fn); font-size: 12px; font-variant-numeric: tabular-nums; } .mchart .tappable { cursor: crosshair; touch-action: manipulation; } .mchart .tappable:focus:not(:focus-visible) { outline: 0; }
 .mchart figcaption { display: flex; gap: .6rem; align-items: baseline; font-size: .8438rem; color: var(--ink-3); min-height: 1.6em; } .mchart figcaption strong { font-size: 1rem; color: var(--ink); } .ohlc { line-height: 1.35; }
 .k-up line { stroke: var(--k-up); } .k-up rect { fill: var(--k-up); } .k-dn line { stroke: var(--k-dn); } .k-dn rect { fill: var(--k-dn); } .k-old { opacity: .5; }
 .k-grid { stroke: var(--line); } .k-ax { fill: var(--ink-3); }
@@ -92,7 +92,7 @@ details[open] > summary::after { transform: rotate(225deg) translate(-3px, -3px)
 .k-zone rect { fill: color-mix(in srgb, var(--t) 14%, transparent); stroke: var(--t); } .k-zone text { fill: var(--t); font: 650 13px var(--f); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; }
 .k-mark path { fill: var(--ink); } .k-mark text { fill: var(--ink); font: 650 13px var(--f); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; } .k-pick { fill: var(--hl); fill-opacity: .55; stroke: var(--ink); stroke-width: 2; }
 .k-cross line { stroke: var(--ink-3); stroke-dasharray: 2 3; } .k-cross rect { fill: var(--ink-2); } .k-cross text { fill: var(--sheet); font-weight: 600; }
-.curve { width: 100%; height: auto; font: 13px var(--fn); margin-block: .75rem; } .curve text { fill: var(--ink-2); } .curve .b { fill: var(--ink); font-weight: 700; } .curve polyline { fill: none; stroke-width: 2; stroke-linejoin: round; } .curve .l1 { stroke: var(--entry); stroke-width: 2.5; } .curve .l2 { stroke: var(--ink-3); stroke-dasharray: 5 4; } .curve .zero, .curve .axis { stroke: var(--edge); }
+.curve { display: block; width: 100%; max-width: 46rem; height: auto; font: 13px var(--fn); margin-block: .75rem; } .curve text { fill: var(--ink-2); } .curve .b { fill: var(--ink); font-weight: 700; } .curve polyline { fill: none; stroke-width: 2; stroke-linejoin: round; } .curve .l1 { stroke: var(--entry); stroke-width: 2.5; } .curve .l2 { stroke: var(--ink-3); stroke-dasharray: 5 4; } .curve .zero, .curve .axis { stroke: var(--edge); }
 .hist rect { fill: color-mix(in srgb, var(--ink-3) 45%, var(--sheet)); } .hist rect.over { fill: var(--stop); } .hist .mine { stroke: var(--ink); stroke-width: 2; }
 @media (max-width: 560px) { .curve { font-size: 22px; } }
 

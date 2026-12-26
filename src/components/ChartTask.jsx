@@ -11,6 +11,8 @@ import { DIR, LABEL, WHY, checklist, trendText } from '../lib/explain.js';
 import { rng } from '../lib/rng.js';
 import { f, price } from '../lib/num.js';
 
+// Bài chọn đỉnh đáy hiện ít nến hơn để từng nến đủ to khi bấm bằng ngón tay
+const winOf = task => (task === 'swing' ? 40 : WIN.d1);
 const TREND_MIX = [['1', 34], ['-1', 33], ['0', 33]];
 
 export function Verdict({ ok, children, title }) {
@@ -64,7 +66,7 @@ function build(M, task, r) {
     if (!x) continue;
     if (task === 'zone') { const kind = r.pick(['H', 'L']); if (!zonesOf(M, x.k, kind).length) continue; x.kind = kind; }
     // cả bốn điểm phải nằm trong cửa sổ đang hiện
-    if ([...x.s.H, ...x.s.L].some(p => p.i < x.k - WIN.d1 + 3)) continue;
+    if ([...x.s.H, ...x.s.L].some(p => p.i < x.k - winOf(task) + 3)) continue;
     return { m: x, scale: scaleFor(r, M.d1[x.k].c) };
   }
   return null;
@@ -148,7 +150,7 @@ function Stop({ M, q, ans, done, h }) {
 
 function Daily({ M, q, ans, done, task, h }) {
   const { m, scale } = q, { k, s, ctx } = m;
-  const w = useMemo(() => windowOf(M.d1, k, WIN.d1, scale), [M, k, scale]);
+  const w = useMemo(() => windowOf(M.d1, k, winOf(task), scale), [M, k, scale, task]);
   const A = useMemo(() => atr(M.d1.slice(0, k + 1), RULES.atr)[k], [M, k]);
   const close = M.d1[k].c * scale;
   const [picks, setPicks] = useState([]);
@@ -177,12 +179,12 @@ function Daily({ M, q, ans, done, task, h }) {
     expl = <p>{miss.length ? `Còn ${miss.length} điểm chưa đúng. ` : ''}Đỉnh swing có giá cao nhất cao hơn hẳn hai nến mỗi bên; đáy swing thì ngược lại. Hai nến cuối cùng chưa thể xác nhận vì chưa đủ nến bên phải.</p>;
   }
   if (task === 'zone') {
-    const up = m.kind === 'H', z = checkZone(M, k, lv.a / scale, lv.b / scale), best = zonesOf(M, k, m.kind)[0];
+    const up = m.kind === 'H', z = checkZone(M, k, m.kind, lv.a / scale, lv.b / scale), best = zonesOf(M, k, m.kind)[0];
     levels = ans ? [] : [{ id: 'a', p: lv.a, label: 'Cạnh vùng', tone: 'entry', drag: true }, { id: 'b', p: lv.b, label: 'Cạnh vùng', tone: 'entry', drag: true }];
     zones = [{ a: lv.a, b: lv.b, tone: 'mine', label: ans ? 'Vùng của bạn' : '' }, ...(ans && !ans.ok ? [{ a: best.lo * scale, b: best.hi * scale, tone: 'zone', label: 'Một vùng đạt yêu cầu' }] : [])];
     marks = ans ? (ans.ok ? z.touches : best.pts).map((x, i) => ({ i: x.i - w.from, p: x.p * scale, label: String(i + 1), pos: x.kind === 'H' ? 'above' : 'below' })) : [];
-    ui = <div className="answers"><p>Tìm một vùng có ít nhất 2 {up ? 'đỉnh' : 'đáy'} swing cùng dừng lại. Vùng đang dày <strong className="num">{f(z.widthAtr, 2)} ATR</strong> (tối đa 1,5).</p><button type="button" className="btn primary" onClick={() => done(z.enough && z.narrow && !z.thin, { z: { t: z.touches.length, w: z.widthAtr } })}>Chấm vùng</button></div>;
-    expl = <p>{z.enough && z.narrow && !z.thin ? `Vùng chứa ${z.touches.length} lần phản ứng, dày ${f(z.widthAtr, 2)} ATR.` : !z.narrow ? 'Vùng quá dày: vẽ rộng thì lúc nào giá cũng "ở trong vùng", không còn chỗ đặt dừng lỗ hợp lý.' : z.thin ? 'Vùng quá mỏng, gần như một đường. Giá hiếm khi dừng đúng một con số.' : `Chỉ có ${z.touches.length} lần phản ứng cùng loại, hoặc các lần quá gần nhau (dưới 5 nến) nên thật ra là một.`}</p>;
+    ui = <div className="answers"><p>Tìm một vùng có ít nhất 2 {up ? 'đỉnh' : 'đáy'} swing cùng dừng lại. Vùng đang dày <strong className="num">{f(z.widthAtr, 2)} ATR</strong>. Nhắm không quá 1; bài này chấm nới tới 1,5.</p><button type="button" className="btn primary" onClick={() => done(z.enough && z.narrow && !z.thin, { z: { t: z.touches.length, w: z.widthAtr } })}>Chấm vùng</button></div>;
+    expl = <p>{z.enough && z.narrow && !z.thin ? `Vùng chứa ${z.touches.length} lần phản ứng, dày ${f(z.widthAtr, 2)} ATR.` : !z.narrow ? 'Vùng quá dày: vẽ rộng thì lúc nào giá cũng "ở trong vùng", không còn chỗ đặt dừng lỗ hợp lý.' : z.thin ? 'Vùng quá mỏng, gần như một đường. Giá hiếm khi dừng đúng một con số.' : `Chỉ có ${z.touches.length} ${up ? 'đỉnh' : 'đáy'} swing trong vùng, hoặc chúng quá gần nhau (dưới 5 nến) nên thật ra là một.`}</p>;
   }
   const emas = [{ v: M.e50D.slice(w.from, w.end + 1).map(x => x * scale), label: 'EMA 50', tone: 'a' }];
   return (

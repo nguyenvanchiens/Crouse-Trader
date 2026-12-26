@@ -37,7 +37,7 @@ export function StateIcon({ id }) {
 function Sidebar({ info, open, onClose }) {
   const cur = useRef(null), [mods, setMods] = useState(() => new Set([info.track.id]));
   useEffect(() => { setMods(s => new Set(s).add(info.track.id)); }, [info.track.id]);
-  useEffect(() => { if (open) cur.current?.scrollIntoView({ block: 'center' }); }, [open]);
+  useEffect(() => { if (open) { cur.current?.scrollIntoView({ block: 'center' }); cur.current?.querySelector('a')?.focus({ preventScroll: true }); } }, [open]);
   useEffect(() => {
     if (!open) return;
     const k = e => { if (e.key === 'Escape') onClose(); };

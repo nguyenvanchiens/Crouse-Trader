@@ -68,7 +68,8 @@ export default {
           { t: 'Đỉnh 400 → 440. Đáy 350 → 380, chưa bị phá. Hôm qua giá lên 452, mới có 1 nến bên phải', g: 'up', why: '452 chưa đủ 2 nến bên phải nên chưa phải đỉnh swing. Bốn điểm đã xác nhận vẫn cho nhãn tăng.' }
         ]
       },
-      { kind: 'chart', id: 'trend', task: 'trend', title: 'Gắn nhãn trên nến thật', q: 'Đánh dấu 2 đỉnh và 2 đáy swing gần nhất trước, rồi mới chọn nhãn. Đừng nhìn độ dốc chung của biểu đồ.', n: 5, need: 4 },
+      { kind: 'chart', id: 'swing', task: 'swing', title: 'Chọn đúng đỉnh và đáy swing', q: 'Bấm vào 2 đỉnh swing và 2 đáy swing gần nhất đã được xác nhận. Đếm đủ 2 nến mỗi bên; hai nến cuối cùng chưa bao giờ là swing.', n: 3, need: 2 },
+      { kind: 'chart', id: 'trend', task: 'trend', title: 'Gắn nhãn trên nến thật', q: 'Tìm 2 đỉnh và 2 đáy swing gần nhất trước, rồi mới chọn nhãn. Đừng nhìn độ dốc chung của biểu đồ.', n: 5, need: 4 },
       { kind: 'chart', id: 'flip', task: 'flip', title: 'Chỉ ra mức làm nhãn sai', q: 'Biểu đồ đang có nhãn tăng hoặc giảm. Đặt mức giá mà nếu một nến D1 đóng qua thì nhãn hết hiệu lực.', n: 4, need: 3 }
     ]
   },

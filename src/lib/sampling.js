@@ -98,14 +98,18 @@ export function zonesOf(M, k, kind, look = 80) {
     const g = [pts[i]];
     for (let j = i + 1; j < pts.length && pts[j].p - pts[i].p <= 0.9 * A; j++) g.push(pts[j]);
     const idx = g.map(s => s.i);
-    if (g.length >= 2 && Math.max(...idx) - Math.min(...idx) >= 5) out.push({ lo: g[0].p, hi: g.at(-1).p, pts: g });
+    if (g.length >= 2 && Math.max(...idx) - Math.min(...idx) >= 5) {
+      // Hai điểm gần như bằng giá thì nới vùng mẫu ra 0,3 ATR, để chính nó cũng qua được checkZone
+      const pad = Math.max(0, 0.3 * A - (g.at(-1).p - g[0].p)) / 2;
+      out.push({ lo: g[0].p - pad, hi: g.at(-1).p + pad, pts: g });
+    }
   }
   return out;
 }
-export function checkZone(M, k, a, b, look = 80) {
+export function checkZone(M, k, kind, a, b, look = 80) {
   const lo = Math.min(a, b), hi = Math.max(a, b), A = dAtr(M)[k], from = k - look + 1, pad = 0.1 * A;
   const inside = M.swD.filter(s => s.i >= from && s.known <= k && s.p >= lo - pad && s.p <= hi + pad);
-  const best = ['H', 'L'].map(t => inside.filter(s => s.kind === t)).sort((x, y) => y.length - x.length)[0];
+  const best = inside.filter(s => s.kind === kind);
   const spread = best.length ? Math.max(...best.map(s => s.i)) - Math.min(...best.map(s => s.i)) : 0;
   return { widthAtr: (hi - lo) / A, touches: best, all: inside, enough: best.length >= 2 && spread >= 5, narrow: hi - lo <= 1.5 * A, thin: hi - lo < 0.15 * A };
 }

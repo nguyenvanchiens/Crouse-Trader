@@ -55,7 +55,6 @@ mark { color: var(--hl-ink); background: linear-gradient(177deg, transparent 10%
 .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .t-target { color: var(--target); } .t-stop { color: var(--stop); }
 .wrap { width: min(100% - 2rem, 70rem); margin-inline: auto; }
-.wide.wrap { width: min(100% - 2rem, 84rem); }
 .narrow.wrap { width: min(100% - 2rem, 48rem); }
 .sub, .mini, .meta { color: var(--ink-3); font-size: .9375rem; }
 .lede { font-size: 1.16rem; line-height: 1.55; color: var(--ink-2); }

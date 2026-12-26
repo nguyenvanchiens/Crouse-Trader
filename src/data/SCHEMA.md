@@ -17,7 +17,7 @@ const lessons = {
     ],
     sources: [ { title: 'Tên nguồn', url: 'https://...', note: 'Tổ chức/tác giả, năm, ngôn ngữ' } ],
     video: { id: 'YouTubeID', title: '...', channel: '...', lang: 'en', minutes: 12 },  // tuỳ chọn, phải xác minh bằng oEmbed
-    updated: '2026-09'
+    updated: '2026-12'
   }
 };
 
@@ -26,7 +26,7 @@ export default lessons;
 
 ## Các loại block
 
-Trường văn bản cho phép HTML inline: `<strong>`, `<em>`, `<code>`, `<a href>`, `<sup>`. Không dùng HTML khối.
+Trỏ tới bài khác bằng `[[c5-b3]]` (giao diện đổi thành số bài và link). Trường văn bản cho phép HTML inline: `<strong>`, `<em>`, `<code>`, `<a href>`, `<sup>`. Không dùng HTML khối.
 
 | type | Trường | Ghi chú |
 |---|---|---|
@@ -43,7 +43,8 @@ Trường văn bản cho phép HTML inline: `<strong>`, `<em>`, `<code>`, `<a hr
 | `scenario` | `title`, `setup`, `bad`, `good` | So sánh trader cảm tính (`bad`) với trader có kế hoạch (`good`) trong cùng tình huống. |
 | `figure` | `name`, `caption` | Hình minh hoạ vẽ sẵn. `name` là một trong danh sách FIGURES bên dưới. |
 | `tool` | `name`, `note?` | Nhúng công cụ tính tương tác ngay trong bài. `name` là một trong danh sách TOOLS. |
-| `checklist` | `title`, `items: []` | Danh sách tick được (người học tự đánh dấu). |
+| `checklist` | `title`, `items: []`, `key`, `doneText?`, `waitText?` | Danh sách tick được. `key` là số cố định: dấu tick của người học lưu theo key và vị trí mục, nên đừng đổi key, đừng đảo thứ tự mục. Đổi nghĩa của mục thì dùng key mới. |
+| `more` | `title`, `blocks: []` | Phần "Đọc thêm" gập lại, cho chi tiết không cần để làm được bài tập. |
 | `quote` | `text`, `cite` | Trích dẫn ngắn có nguồn thật. |
 
 ### FIGURES (hình vẽ sẵn)
@@ -85,7 +86,7 @@ Trường văn bản cho phép HTML inline: `<strong>`, `<em>`, `<code>`, `<a hr
 | `drawdown` | Lỗ X% cần lãi bao nhiêu %, và chuỗi thua liên tiếp. |
 | `dca` | Giá vốn trung bình sau nhiều lần mua. |
 | `funding` | Chi phí funding khi giữ vị thế N ngày. |
-| `order-plan` | Lập lệnh theo vốn nhỏ: mức tối thiểu của sàn, phí theo % R, đòn bẩy cần và đòn bẩy an toàn tối đa. |
+| `order-plan` | Lập lệnh theo vốn nhỏ: mức tối thiểu của sàn, phí theo % R, đòn bẩy cần và đòn bẩy đặt tối đa (trần 10x). |
 
 ## Quy tắc viết
 - Tiếng Việt tự nhiên, xưng "bạn", câu ngắn. Giải thích thuật ngữ tiếng Anh lần đầu: "dừng lỗ (stop loss)".
@@ -94,4 +95,5 @@ Trường văn bản cho phép HTML inline: `<strong>`, `<em>`, `<code>`, `<a hr
 - 2–4 `sources` thật, đã mở và kiểm tra: tài liệu chính thức của sàn, Binance Academy, Investopedia, CFTC/SEC/ESMA, BIS, nghiên cứu học thuật, văn bản pháp luật Việt Nam.
 - Chính xác về sự kiện. Không bịa số liệu, không bịa trích dẫn. Không chắc thì diễn đạt định tính.
 - Không hứa lợi nhuận, không gọi kèo, không khuyên mua coin cụ thể. Ví dụ dùng BTC/ETH với giá tròn giả định và ghi rõ "giả định".
-- `answer` là chỉ số 0-based.
+- `answer` là chỉ số 0-based. Lựa chọn được xáo thứ tự khi hiện, nên không viết "đáp án A" hay "câu trên".
+- Bài tập từng bài nằm riêng ở `src/data/exercises/` (định dạng: `src/data/exercises/SCHEMA.md`).
