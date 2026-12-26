@@ -7,7 +7,7 @@ const SPLIT = Date.UTC(2024, 0, 1);
 const DESIGN = ['BTCUSDT', 'ETHUSDT'];
 const HOLDOUT = ['BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'LTCUSDT', 'AVAXUSDT', 'DOTUSDT', 'TRXUSDT', 'BCHUSDT'];
 const TAKER = 0.0005;
-const slipOf = s => (DESIGN.includes(s) ? 0.0002 : 0.0005);
+const slipOf = s => (process.env.SLIP ? +process.env.SLIP : DESIGN.includes(s) ? 0.0002 : 0.0005);
 const cache = {};
 const load = s => (cache[s] ||= JSON.parse(fs.readFileSync(new URL(`./data/${s}.json`, import.meta.url))));
 

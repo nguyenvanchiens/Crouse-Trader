@@ -51,3 +51,18 @@ Quy trình cố định trước: chọn tham số trên BTC, ETH 2020–2023 (l
 - Tham số kinh điển (xem sau khi biết dữ liệu kiểm tra, nên chỉ mang tính tham khảo), 12 mã 2024–2026: Turtle 20/10 +0,26R (342 lệnh, ngẫu nhiên ≥: 4,3%); 55/20 +0,34R (174 lệnh, 6,7%); 55/20 chỉ long +0,66R (100 lệnh, 9,0%); 100/50 −0,10R (70,7%).
 - Danh mục 55/20, rủi ro 1%, tối đa 3 lệnh: 2024–2026 +24% (CAGR 8,5%, DD 10,5%); 2020–2026 +182% (CAGR 18,2%, DD 16,9%), chuỗi thua dài nhất 12. Mua giữ BTC 2024–2026 +99%, ETH +18%.
 - Kết luận: chưa hệ thống nào đạt chuẩn. Turtle 55/20 là ứng viên để forward test trên demo. Hạn chế: thiên kiến sống sót (chỉ đồng còn niêm yết), trượt giá giả định, danh mục chọn lệnh theo thứ tự đến trước.
+
+## Turtle 55/20 trên altcoin ngoài top (08/10/2026, alt.mjs)
+
+Cùng tham số, không tối ưu lại; 24 altcoin USDⓈ-M còn niêm yết (AXS, SAND, MANA, GALA, CHZ, ENJ, FIL, NEAR, ATOM, ALGO, EGLD, THETA, ZIL, ONE, KAVA, CRV, SUSHI, 1INCH, UNI, AAVE, SNX, LRC, IOTA, 1000SHIB), dữ liệu 2020–09/2026.
+
+| | 12 mã lớn | 24 altcoin |
+|---|---|---|
+| Toàn bộ | +0,78R/lệnh (368 lệnh, PF 2,22) | +0,18R/lệnh (687 lệnh, PF 1,31) |
+| 2024–2026 | +0,33R | −0,03R (trượt giá 0,2%/chiều: −0,06R) |
+| Long 2024–2026 | +0,62R, thắng 32%, giữ trung vị 20 ngày | −0,30R, thắng 22%, giữ trung vị 5 ngày |
+| Danh mục 1%, tối đa 3 lệnh, 2024–2026 | CAGR 8,5%, DD 10,5% | CAGR 2,5%, DD 12,2% |
+
+- Altcoin: phá đỉnh giả nhiều hơn hẳn (long thoát sau ~5 ngày), lãi phụ thuộc vài đợt tăng lớn (5% lệnh tốt nhất = 238% tổng R); 11/24 mã lỗ.
+- Thiên kiến sống sót còn nặng hơn rổ lớn: các đồng đã bị gỡ khỏi sàn không có trong mẫu.
+- Kết luận: không có bằng chứng altcoin ngoài top cho kết quả tốt hơn; ngược lại, kém hơn rõ rệt ở giai đoạn gần đây.
