@@ -1,66 +1,58 @@
-// Ngữ cảnh giao diện dùng chung: thông báo nhanh (toast) và hộp thoại ghi danh
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+// Ngữ cảnh giao diện dùng chung: thông báo nhanh, hộp thoại bắt đầu, liên kết nội bộ trong nội dung bài
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { flat, lessonUrl } from './course.js';
-import { learner, progress } from './store.js';
+import { BRAND } from './course.js';
+import { learner } from './store.js';
+import { nextStep } from './progress.js';
 import { IClose } from '../components/Icons.jsx';
 
 const UICtx = createContext(null);
 export const useUI = () => useContext(UICtx);
+export function useTitle(t) { useEffect(() => { document.title = t ? `${t} | ${BRAND}` : `${BRAND} | Khóa học giao dịch crypto Spot và Futures có kỷ luật`; }, [t]); }
 
 export function UIProvider({ children }) {
-  const [msg, setMsg] = useState('');
-  const [show, setShow] = useState(false);
-  const timer = useRef();
-  const dialog = useRef(null);
-  const [name, setName] = useState('');
-  const [ack, setAck] = useState(false);
+  const [msg, setMsg] = useState(null), timer = useRef(), dialog = useRef(null);
+  const [name, setName] = useState(''), [ack, setAck] = useState(false);
   const navigate = useNavigate();
 
-  const toast = useCallback(text => {
-    setMsg(text);
-    setShow(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setShow(false), 2400);
-  }, []);
-
-  const goNext = useCallback(() => {
-    const nxt = progress.next();
-    navigate(nxt ? lessonUrl(nxt.id) : '/hoc-cua-toi');
+  const toast = useCallback(text => { setMsg(text); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(null), 3200); }, []);
+  const start = useCallback(() => {
+    if (learner.isEnrolled() || !dialog.current?.showModal) navigate(nextStep().url);
+    else { setAck(false); dialog.current.showModal(); }
   }, [navigate]);
 
-  // Chưa ghi danh: mở hộp thoại. Đã ghi danh: vào thẳng bài chưa học.
-  const enroll = useCallback(() => {
-    if (learner.isEnrolled()) { goNext(); return; }
-    setName(''); setAck(false);
-    if (dialog.current && dialog.current.showModal) dialog.current.showModal();
-    else { learner.enroll(''); navigate(lessonUrl(flat[0].id)); }
-  }, [goNext, navigate]);
+  // Liên kết nội bộ nằm trong nội dung soạn sẵn: chuyển trang không tải lại
+  useEffect(() => {
+    const go = e => {
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest?.('a[href^="/"]');
+      if (!a || a.target || a.hasAttribute('download')) return;
+      e.preventDefault();
+      navigate(a.getAttribute('href'));
+    };
+    document.addEventListener('click', go);
+    return () => document.removeEventListener('click', go);
+  }, [navigate]);
 
   function submit(e) {
     e.preventDefault();
     if (!ack) return;
     learner.enroll(name);
     dialog.current.close();
-    goNext();
+    navigate(nextStep().url);
   }
-
   return (
-    <UICtx.Provider value={{ toast, enroll }}>
+    <UICtx.Provider value={{ toast, start }}>
       {children}
-      <div className={`toast${show ? ' show' : ''}`} role="status" aria-live="polite">{msg}</div>
-      <dialog className="modal" ref={dialog} aria-labelledby="enroll-title">
-        <form className="modal-card" onSubmit={submit}>
-          <button className="icon-btn modal-close" type="button" aria-label="Đóng" onClick={() => dialog.current.close()}><IClose /></button>
-          <h2 id="enroll-title">Bắt đầu khóa học</h2>
-          <p>Miễn phí, không cần tài khoản. Tiến độ, ghi chú và nhật ký giao dịch được lưu ngay trên trình duyệt này.</p>
-          <label htmlFor="enroll-name">Tên hiển thị trên chứng nhận</label>
-          <input id="enroll-name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" placeholder="Ví dụ: Nguyễn Minh Anh" maxLength={60} />
-          <label className="ack">
-            <input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} required />
-            <span>Tôi hiểu đây là khóa học giáo dục, không phải lời khuyên đầu tư. Giao dịch crypto, nhất là futures có đòn bẩy, có thể làm mất toàn bộ số tiền đã bỏ vào.</span>
-          </label>
-          <div className="modal-actions"><button className="btn btn-brand" type="submit" disabled={!ack}>Vào bài đầu tiên</button></div>
+      <div className={`toast${msg ? ' show' : ''}`} role="status" aria-live="polite">{msg}</div>
+      <dialog className="modal" ref={dialog} aria-labelledby="start-title">
+        <form onSubmit={submit}>
+          <button className="icon-btn modal-x" type="button" aria-label="Đóng" onClick={() => dialog.current.close()}><IClose /></button>
+          <h2 id="start-title">Trước khi bắt đầu</h2>
+          <p>Miễn phí, không cần tài khoản. Tiến độ, bài làm và nhật ký lưu trên trình duyệt này; trang Của tôi có nút sao lưu.</p>
+          <label className="field"><span>Tên trên chứng nhận (có thể bỏ trống)</span><input value={name} onChange={e => setName(e.target.value)} autoComplete="name" maxLength={60} /></label>
+          <label className="ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /><span>Tôi hiểu đây là khóa học giáo dục, không phải lời khuyên đầu tư. Giao dịch crypto, nhất là futures có đòn bẩy, có thể làm mất toàn bộ số tiền đã bỏ vào.</span></label>
+          <button className="btn primary block" type="submit" disabled={!ack}>Vào học</button>
         </form>
       </dialog>
     </UICtx.Provider>

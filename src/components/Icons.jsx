@@ -36,3 +36,9 @@ export const IFormula = make(<><path d="M5 7h6M8 4v6M14 17h5M4 20l6-6M4 14l6 6" 
 export const IPlus = make(<path d="M12 5v14M5 12h14" />);
 export const ITrash = make(<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>);
 export const IDownload = make(<><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></>);
+export const IHome = make(<><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /></>);
+export const ITarget = make(<><path d="M5 4v16M12 4v16M19 4v16" /><path d="M3 9h4v6H3zM10 7h4v7h-4zM17 11h4v6h-4z" /></>);
+export const IUser = make(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.500 2 8 6" /></>);
+export const ILock = make(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>);
+export const IText = make(<path d="M3 19 8 6l5 13M4.800 15h6.400M15 19l3.500-9 3.500 9M16.200 16h4.600" />);
+export const IFlag = make(<path d="M6 21V4M6 5h11l-2 4 2 4H6" />);

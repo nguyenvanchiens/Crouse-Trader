@@ -2,17 +2,8 @@
 import { useEffect, useId, useState } from 'react';
 import { toolPrefs } from '../lib/store.js';
 
-// Đọc số kiểu Việt Nam lẫn kiểu quốc tế: "80.000" | "80000" | "0,5" | "0.5"
-export function num(v) {
-  if (typeof v === 'number') return v;
-  let s = String(v ?? '').trim().replace(/\s/g, '');
-  if (!s) return NaN;
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-  return Number(s);
-}
-export const f = (n, d = 2) => (Number.isFinite(n) ? n.toLocaleString('vi-VN', { maximumFractionDigits: d, minimumFractionDigits: 0 }) : '—');
-const pct = (n, d = 2) => (Number.isFinite(n) ? `${f(n, d)}%` : '—');
+import { f, floorStep, num, pct } from '../lib/num.js';
+import { Html } from './Visuals.jsx';
 
 function usePrefs(name, defaults) {
   const [v, setV] = useState(() => toolPrefs.get(name, defaults));
@@ -24,23 +15,23 @@ function Field({ label, value, onChange, suffix, hint, wide }) {
   const id = useId();
   return (
     <label className={`field${wide ? ' wide' : ''}`} htmlFor={id}>
-      <span className="field-l">{label}</span>
-      <span className="field-in">
+      <span>{label}</span>
+      <span className="ask-in">
         <input id={id} type="text" inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} autoComplete="off" />
-        {suffix && <span className="sfx">{suffix}</span>}
+        {suffix && <span className="unit">{suffix}</span>}
       </span>
-      {hint && <span className="field-h">{hint}</span>}
+      {hint && <small>{hint}</small>}
     </label>
   );
 }
 
 function Seg({ label, value, options, onChange }) {
   return (
-    <div className="field seg-field" role="group" aria-label={label}>
-      <span className="field-l">{label}</span>
+    <div className="field" role="group" aria-label={label}>
+      <span>{label}</span>
       <span className="seg">
         {options.map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={value === k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>{t}</button>
+          <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)}>{t}</button>
         ))}
       </span>
     </div>
@@ -77,12 +68,13 @@ function Shell({ title, desc, children, results, warn, onReset }) {
 
 // ---------- Khối lượng lệnh ----------
 export function PositionSize() {
-  const [v, set, reset] = usePrefs('position-size', { acc: '1000', risk: '1', entry: '80000', stop: '78400', fee: '0,05', lev: '5', mmr: '0,5' });
+  const [v, set, reset] = usePrefs('position-size', { acc: '1000', risk: '1', entry: '80000', stop: '78400', fee: '0,05', lev: '5', mmr: '0,5', step: '0,001', slip: '0' });
   const acc = num(v.acc), rp = num(v.risk) / 100, E = num(v.entry), S = num(v.stop), fee = num(v.fee) / 100, L = num(v.lev), mmr = num(v.mmr) / 100;
   const long = S < E;
   const R = acc * rp;
   const dist = Math.abs(E - S);
-  const size = R / (dist + (E + S) * (fee || 0));
+  const step = num(v.step), slip = (num(v.slip) || 0) / 100, raw = R / (dist + (E + S) * (fee || 0) + S * slip);
+  const size = step > 0 ? floorStep(raw, step) : raw;
   const notional = size * E;
   const realLev = notional / acc;
   const margin = notional / L;
@@ -92,9 +84,10 @@ export function PositionSize() {
   if (valid) {
     if (rp > 0.02) warn.push('Rủi ro trên 2% mỗi lệnh: một chuỗi 10 lệnh thua sẽ lấy đi hơn 18% tài khoản.');
     if (L > 0 && (long ? liq >= S : liq <= S)) warn.push('Giá thanh lý nằm TRƯỚC dừng lỗ: bạn sẽ bị thanh lý trước khi dừng lỗ kịp chạy. Giảm đòn bẩy.');
-    else if (L > 0 && Math.abs(liq - S) < dist) warn.push('Giá thanh lý khá gần dừng lỗ. Nên chọn đòn bẩy thấp hơn để có khoảng an toàn.');
-    if (margin > acc) warn.push('Ký quỹ cần lớn hơn vốn tài khoản: tăng đòn bẩy hoặc giảm khối lượng không phải là giải pháp, hãy xem lại khoảng dừng lỗ.');
-    if (realLev > 3) warn.push(`Đòn bẩy thật ${f(realLev, 1)}x: dừng lỗ rất gần giá vào nên khối lượng phình lớn. Kiểm tra lại trượt giá.`);
+    else if (L > 1 && Math.abs(E - liq) < dist * 3) warn.push(`Giá thanh lý chỉ xa ${f(Math.abs(E - liq) / dist, 1)} lần khoảng dừng lỗ, cần từ 3 lần. Giảm đòn bẩy trên thanh trượt; khối lượng giữ nguyên.`);
+    if (size === 0) warn.push('Khối lượng nhỏ hơn một bước của sàn. Chọn cặp có bước nhỏ hơn hoặc bỏ lệnh, không làm tròn lên.');
+    if (margin > acc) warn.push('Ký quỹ cần lớn hơn vốn tài khoản. Dừng lỗ đang quá sát giá vào, xem lại điểm dừng lỗ.');
+    if (realLev > 3) warn.push(`Đòn bẩy thật ${f(realLev, 1)}x, vượt trần 3x: dừng lỗ rất gần giá vào nên khối lượng phình lớn, trượt giá nhẹ cũng thành lỗ hơn 1R.`);
   }
   return (
     <Shell title="Khối lượng lệnh theo rủi ro" onReset={reset}
@@ -102,7 +95,7 @@ export function PositionSize() {
       warn={warn}
       results={valid ? (
         <>
-          <Out big label={`Khối lượng ${long ? 'long' : 'short'}`} value={`${f(size, 6)} coin`} note={`Giá trị vị thế ${f(notional)} USDT`} />
+          <Out big label={`Khối lượng ${long ? 'long' : 'short'}`} value={`${f(size, 6)} coin`} note={`Giá trị vị thế ${f(notional)} USDT, đã làm tròn xuống`} />
           <Out label="Số tiền chấp nhận mất (1R)" value={`${f(R)} USDT`} tone="stop" />
           <Out label="Khoảng cách dừng lỗ" value={pct((dist / E) * 100)} />
           <Out label="Đòn bẩy thật" value={`${f(realLev, 2)}x`} note="Giá trị vị thế ÷ vốn tài khoản" />
@@ -115,6 +108,8 @@ export function PositionSize() {
       <Field label="Giá vào" value={v.entry} onChange={x => set('entry', x)} />
       <Field label="Giá dừng lỗ" value={v.stop} onChange={x => set('stop', x)} hint="Thấp hơn giá vào: long. Cao hơn: short." />
       <Field label="Phí mỗi chiều" value={v.fee} onChange={x => set('fee', x)} suffix="%" hint="Giả định, kiểm tra biểu phí sàn" />
+      <Field label="Bước khối lượng" value={v.step} onChange={x => set('step', x)} suffix="coin" hint="BTC, ETH futures: 0,001" />
+      <Field label="Dự phòng trượt giá" value={v.slip} onChange={x => set('slip', x)} suffix="%" hint="0,05–0,2% khi biến động mạnh" />
       <Field label="Đòn bẩy đặt trên sàn" value={v.lev} onChange={x => set('lev', x)} suffix="x" />
       <Field label="Ký quỹ duy trì" value={v.mmr} onChange={x => set('mmr', x)} suffix="%" hint="Tra bảng bậc ký quỹ của sàn" />
     </Shell>
@@ -133,7 +128,7 @@ export function Liquidation() {
   const bad = Number.isFinite(dStop) && (long ? liq >= S : liq <= S);
   const warn = [];
   if (valid && bad) warn.push('Dừng lỗ nằm sau giá thanh lý. Vị thế sẽ bị thanh lý trước. Giảm đòn bẩy hoặc thêm ký quỹ.');
-  else if (valid && Number.isFinite(dStop) && dLiq < dStop * 2) warn.push('Giá thanh lý chưa cách dừng lỗ đủ xa (nên xa gấp 2 lần trở lên), biến động mạnh có thể làm mark price nhảy qua.');
+  else if (valid && Number.isFinite(dStop) && dLiq < dStop * 3) warn.push('Giá thanh lý phải cách giá vào ít nhất 3 lần khoảng dừng lỗ. Gần hơn thì một cú giật mạnh có thể tới giá thanh lý trước khi dừng lỗ khớp xong.');
   return (
     <Shell title="Giá thanh lý gần đúng" onReset={reset}
       desc="Công thức gần đúng cho chế độ isolated, bỏ qua phí và số tiền duy trì của bậc. Giá sàn hiển thị mới là con số cuối cùng."
@@ -142,7 +137,7 @@ export function Liquidation() {
         <>
           <Out big label="Giá thanh lý" value={f(liq, 2)} tone="stop" note={`Giá đi ngược ${pct(dLiq)} là mất ký quỹ của lệnh`} />
           {Number.isFinite(dStop) && <Out label="Khoảng cách tới dừng lỗ" value={pct(dStop)} />}
-          {Number.isFinite(dStop) && <Out label="Thanh lý xa hơn dừng lỗ" value={bad ? 'Không' : `${f(dLiq / dStop, 1)} lần`} tone={bad ? 'stop' : dLiq >= dStop * 2 ? 'target' : undefined} />}
+          {Number.isFinite(dStop) && <Out label="Thanh lý xa hơn dừng lỗ" value={bad ? 'Không' : `${f(dLiq / dStop, 1)} lần`} tone={bad ? 'stop' : dLiq >= dStop * 3 ? 'target' : undefined} />}
           <Out label="Công thức" value={long ? 'Giá vào × (1 − 1/đòn bẩy + MMR)' : 'Giá vào × (1 + 1/đòn bẩy − MMR)'} />
         </>
       ) : <p className="tool-empty">Nhập giá vào và đòn bẩy từ 1x trở lên.</p>}>
@@ -169,10 +164,10 @@ export function RiskReward() {
   return (
     <Shell title="Tỷ lệ R:R và tỷ lệ thắng hoà vốn" onReset={reset}
       desc="Lệnh có R:R càng cao thì bạn cần thắng càng ít lần để không lỗ. Phí làm tỷ lệ này tăng lên."
-      warn={valid && rr < 1.5 ? ['R:R dưới 1,5: cần tỷ lệ thắng rất cao mới có lãi sau phí. Cân nhắc bỏ lệnh hoặc tìm điểm vào tốt hơn.'] : []}
+      warn={valid && rr < 2 ? ['Dưới 1 : 2, không đạt điều kiện vào lệnh của khóa. Bỏ lệnh hoặc chờ điểm vào tốt hơn; đừng kéo dừng lỗ lại gần cho đủ tỷ lệ.'] : []}
       results={valid ? (
         <>
-          <Out big label="R:R" value={`1 : ${f(rr, 2)}`} note={`Rủi ro ${f(risk)} · lợi nhuận ${f(reward)} mỗi coin`} />
+          <Out big label="R:R" value={`1 : ${f(rr, 2)}`} note={`Rủi ro ${f(risk)}, lợi nhuận ${f(reward)} mỗi coin`} />
           <Out label="Tỷ lệ thắng hoà vốn (chưa tính phí)" value={pct(be, 1)} />
           <Out label="Tỷ lệ thắng hoà vốn (có phí vào + ra)" value={pct(beFee, 1)} tone="stop" />
         </>
@@ -314,17 +309,18 @@ export function FundingTool() {
 }
 
 // ---------- Lập lệnh theo vốn (lệnh nhỏ và ràng buộc tối thiểu của sàn) ----------
-const PAIRS = [['btc', 'BTC', 85], ['eth', 'ETH', 20], ['alt', 'SOL/BNB/XRP/DOGE', 5], ['custom', 'Khác', null]];
+// Mức tối thiểu tính theo USDT và bước khối lượng (Binance USDⓈ-M, tra 26/12/2026). Lệnh nhỏ nhất phụ thuộc giá: 50 USDT với BTC 49.000 là 0,002 BTC, tức 98 USDT.
+const PAIRS = [['btc', 'BTC', 50, 0.001], ['eth', 'ETH', 20, 0.001], ['alt', 'SOL, BNB, XRP, DOGE', 5, 0], ['custom', 'Khác', null, 0]];
 export function OrderPlan() {
   const [v, set, reset] = usePrefs('order-plan', { acc: '200', risk: '1', pair: 'eth', min: '20', entry: '3000', stop: '2955', margin: '10', feeIn: 'maker', mmr: '0,5' });
   const pair = PAIRS.find(p => p[0] === v.pair) || PAIRS[1];
-  const minN = pair[2] ?? num(v.min);
   const acc = num(v.acc), R = acc * num(v.risk) / 100, E = num(v.entry), S = num(v.stop), M = num(v.margin), mmr = num(v.mmr) / 100;
+  const least = pair[2] ?? num(v.min), stepC = pair[3], minN = stepC ? Math.ceil(least / E / stepC - 1e-9) * stepC * E : least;
   const long = S < E;
   const s = Math.abs(E - S) / E;
   const feeRT = (v.feeIn === 'maker' ? 0.0002 : 0.0005) + 0.0005;
   const want = R / (s + feeRT);
-  const notional = Math.max(want, minN);
+  const notional = Math.max(stepC ? floorStep(want / E, stepC) * E : want, minN);
   const risk = notional * (s + feeRT);
   const lev = notional / M;
   const levMax = 1 / (3 * s + mmr);
@@ -344,7 +340,7 @@ export function OrderPlan() {
   }
   return (
     <Shell title="Lập lệnh theo vốn" onReset={reset}
-      desc="Dành cho lệnh nhỏ: bắt đầu từ số tiền chấp nhận mất, kiểm tra mức tối thiểu của sàn và phí, rồi mới ra đòn bẩy. Mức tối thiểu và phí lấy theo Binance ngày 27/09/2026."
+      desc="Dành cho lệnh nhỏ: bắt đầu từ số tiền chấp nhận mất, kiểm tra mức tối thiểu của sàn và phí, rồi mới ra đòn bẩy. Mức tối thiểu và phí lấy theo Binance, kiểm tra lại ngày 26/12/2026."
       warn={warn}
       results={valid ? (
         <>
@@ -360,8 +356,8 @@ export function OrderPlan() {
       ) : <p className="tool-empty">Nhập vốn, % rủi ro, giá vào, dừng lỗ và ký quỹ muốn bỏ cho lệnh.</p>}>
       <Field label="Vốn tài khoản futures" value={v.acc} onChange={x => set('acc', x)} suffix="USDT" />
       <Field label="Rủi ro mỗi lệnh" value={v.risk} onChange={x => set('risk', x)} suffix="%" />
-      <div className="field wide seg-field" role="group" aria-label="Cặp giao dịch"><span className="field-l">Cặp (giá trị lệnh tối thiểu)</span>
-        <span className="seg wrap">{PAIRS.map(([k, t, m]) => <button key={k} type="button" aria-pressed={v.pair === k} className={v.pair === k ? 'on' : ''} onClick={() => set('pair', k)}>{t}{m ? ` ≥${m}` : ''}</button>)}</span>
+      <div className="field wide" role="group" aria-label="Cặp giao dịch"><span>Cặp (giá trị lệnh tối thiểu)</span>
+        <span className="seg">{PAIRS.map(([k, t, m]) => <button key={k} type="button" aria-pressed={v.pair === k} onClick={() => set('pair', k)}>{t}{m ? ` từ ${m}` : ''}</button>)}</span>
       </div>
       {v.pair === 'custom' && <Field label="Giá trị lệnh tối thiểu" value={v.min} onChange={x => set('min', x)} suffix="USDT" />}
       <Field label="Giá vào" value={v.entry} onChange={x => set('entry', x)} />
@@ -390,7 +386,7 @@ export function ToolBlock({ name, note }) {
   return (
     <div className="tool-embed">
       <t.C />
-      {note && <p className="tool-note" dangerouslySetInnerHTML={{ __html: note }} />}
+      {note && <Html as="p" className="tool-note" html={note} />}
     </div>
   );
 }

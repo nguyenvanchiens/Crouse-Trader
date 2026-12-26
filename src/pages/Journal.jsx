@@ -1,161 +1,84 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BRAND, lessonUrl } from '../lib/course.js';
+import { lessonNum, lessonUrl } from '../lib/course.js';
 import { journal, useStore } from '../lib/store.js';
-import { useUI } from '../lib/ui.jsx';
-import { num, f } from '../components/Tools.jsx';
-import { IDownload, IPlus, ITrash } from '../components/Icons.jsx';
+import { useTitle, useUI } from '../lib/ui.jsx';
+import { groupBy, rOf, stats } from '../lib/trades.js';
+import { f, num, pct, rFmt } from '../lib/num.js';
 
 const SETUPS = ['Pullback theo xu hướng', 'Breakout-retest', 'Đảo chiều tại vùng lớn', 'DCA', 'Khác (ngoài kế hoạch)'];
-const EMOTIONS = ['Bình tĩnh', 'Tự tin', 'Sợ lỡ cơ hội (FOMO)', 'Muốn gỡ lỗ', 'Sợ hãi', 'Chán, trade cho có'];
+const EMO = ['Bình tĩnh', 'Tự tin', 'Sợ lỡ cơ hội (FOMO)', 'Muốn gỡ lỗ', 'Sợ hãi', 'Chán, trade cho có'];
+const BROKE = ['Vào sai setup', 'Nới dừng lỗ', 'Khối lượng quá lớn', 'Thoát sớm vì sợ', 'Vào sau khi đã chạm giới hạn', 'Khác'];
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const blank = () => ({ date: today(), pair: 'BTCUSDT', side: 'long', mode: 'demo', setup: SETUPS[0], entry: '', stop: '', exit: '', fee: '0,05', emotion: EMO[0], followed: 'yes', broke: BROKE[0], note: '' });
+const day = d => (d || '').split('-').reverse().join('/');
 
-const today = () => new Date().toISOString().slice(0, 10);
-const blank = () => ({ date: today(), pair: 'BTCUSDT', side: 'long', setup: SETUPS[0], entry: '', stop: '', exit: '', emotion: EMOTIONS[0], followed: 'yes', note: '' });
-
-// R của một lệnh: lãi/lỗ theo giá chia cho khoảng dừng lỗ ban đầu
-export function rOf(t) {
-  const E = num(t.entry), S = num(t.stop), X = num(t.exit);
-  if (!(E > 0 && S > 0 && X > 0) || E === S) return NaN;
-  const risk = Math.abs(E - S);
-  return (t.side === 'long' ? X - E : E - X) / risk;
+function csv(list) {
+  const esc = v => `"${String(v ?? '').replace(/^([=+@])/, "'$1").replace(/"/g, '""')}"`;
+  const rows = list.map(t => [t.date, t.mode === 'real' ? 'Tiền thật' : t.mode === 'demo' ? 'Demo' : '', t.pair, t.side, t.setup, t.entry, t.stop, t.exit, t.fee ?? '', Number.isFinite(rOf(t)) ? rOf(t).toFixed(2) : '', t.emotion, t.followed === 'yes' ? 'Có' : 'Không', t.followed === 'yes' ? '' : t.broke, t.note]);
+  return `\ufeff${[['Ngày', 'Tài khoản', 'Cặp', 'Hướng', 'Setup', 'Giá vào', 'Dừng lỗ', 'Giá thoát', 'Phí %', 'R', 'Cảm xúc', 'Đúng quy tắc', 'Lỗi', 'Ghi chú'], ...rows].map(r => r.map(esc).join(',')).join('\n')}`;
 }
-
-function stats(list) {
-  const rs = list.map(rOf).filter(Number.isFinite);
-  const n = rs.length;
-  const wins = rs.filter(r => r > 0), losses = rs.filter(r => r <= 0);
-  const sumW = wins.reduce((a, b) => a + b, 0), sumL = -losses.reduce((a, b) => a + b, 0);
-  let eq = 0, peak = 0, mdd = 0;
-  [...rs].reverse().forEach(r => { eq += r; peak = Math.max(peak, eq); mdd = Math.max(mdd, peak - eq); });
-  const followed = list.filter(t => t.followed === 'yes').length;
-  const rOk = list.filter(t => t.followed === 'yes').map(rOf).filter(Number.isFinite);
-  const rNo = list.filter(t => t.followed !== 'yes').map(rOf).filter(Number.isFinite);
-  const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
-  return {
-    n,
-    wr: n ? wins.length / n * 100 : NaN,
-    exp: avg(rs),
-    total: rs.reduce((a, b) => a + b, 0),
-    pf: sumL ? sumW / sumL : NaN,
-    avgW: avg(wins), avgL: avg(losses),
-    mdd,
-    follow: list.length ? followed / list.length * 100 : NaN,
-    rOk: avg(rOk), rNo: avg(rNo)
-  };
+function Curve({ y }) {
+  const W = 640, H = 170, lo = Math.min(...y), hi = Math.max(...y), X = i => 44 + i / (y.length - 1) * (W - 110), Y = v => 12 + (hi - v) / (hi - lo || 1) * (H - 24);
+  return <svg className="curve" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Tổng R cộng dồn, hiện ${rFmt(y.at(-1))}`}><line className="zero" x1="44" x2={W - 66} y1={Y(0)} y2={Y(0)} /><text x="38" y={Y(0) + 4} textAnchor="end">0R</text><polyline className="l1" points={y.map((v, i) => `${X(i)},${Y(v)}`).join(' ')} /><text className="b" x={W - 60} y={Y(y.at(-1)) + 4}>{rFmt(y.at(-1), 1)}</text></svg>;
 }
-
-function toCsv(list) {
-  const head = ['Ngày', 'Cặp', 'Hướng', 'Setup', 'Giá vào', 'Dừng lỗ', 'Giá thoát', 'R', 'Cảm xúc', 'Đúng quy tắc', 'Ghi chú'];
-  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = list.map(t => [t.date, t.pair, t.side, t.setup, t.entry, t.stop, t.exit, Number.isFinite(rOf(t)) ? rOf(t).toFixed(2) : '', t.emotion, t.followed === 'yes' ? 'Có' : 'Không', t.note]);
-  return '﻿' + [head, ...rows].map(r => r.map(esc).join(',')).join('\n');
-}
+const F = ({ l, children, wide, hint }) => <label className={`field${wide ? ' wide' : ''}`}><span>{l}</span>{children}{hint && <small>{hint}</small>}</label>;
+const Seg = ({ l, v, o, on }) => <div className="field" role="group" aria-label={l}><span>{l}</span><div className="seg">{o.map(([k, t]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => on(k)}>{t}</button>)}</div></div>;
 
 export default function Journal() {
   useStore();
-  const { toast } = useUI();
-  const list = journal.all();
-  const [form, setForm] = useState(blank);
-  const set = (k, v) => setForm(o => ({ ...o, [k]: v }));
-  const s = useMemo(() => stats(list), [list]);
-  const preview = rOf(form);
-
-  useEffect(() => { document.title = `Nhật ký lệnh | ${BRAND}`; }, []);
-
+  useTitle('Nhật ký lệnh');
+  const { toast } = useUI(), all = journal.all(), [form, setForm] = useState(blank), [edit, setEdit] = useState(null), [mode, setMode] = useState('all'), [err, setErr] = useState('');
+  const list = useMemo(() => all.filter(t => mode === 'all' || t.mode === mode).sort((a, b) => (b.date || '').localeCompare(a.date || '')), [all, mode]);
+  const s = useMemo(() => stats([...list].reverse()), [list]), set = (k, v) => { setForm(o => ({ ...o, [k]: v })); setErr(''); }, r = rOf(form);
   function submit(e) {
     e.preventDefault();
-    if (!Number.isFinite(rOf(form))) { toast('Cần giá vào, dừng lỗ và giá thoát hợp lệ'); return; }
-    journal.add(form);
-    setForm(o => ({ ...blank(), pair: o.pair, setup: o.setup }));
-    toast('Đã ghi lệnh vào nhật ký');
+    const E = num(form.entry), S = num(form.stop), X = num(form.exit);
+    const m = !(E > 0) ? 'Điền giá vào.' : !(S > 0) ? 'Điền dừng lỗ ban đầu. Không có dừng lỗ thì không tính được R.' : S === E ? 'Dừng lỗ phải khác giá vào.' : (form.side === 'long' ? S > E : S < E) ? `Lệnh ${form.side} có dừng lỗ ${form.side === 'long' ? 'dưới' : 'trên'} giá vào. Ghi dừng lỗ lúc mở lệnh, không ghi mức đã dời.` : !(X > 0) ? 'Điền giá thoát.' : '';
+    if (m) { setErr(m); return; }
+    if (edit) journal.update(edit, form); else journal.add(form);
+    toast(edit ? 'Đã sửa lệnh' : 'Đã ghi lệnh vào nhật ký');
+    setEdit(null); setForm(o => ({ ...blank(), pair: o.pair, setup: o.setup, mode: o.mode, fee: o.fee }));
   }
-
-  function exportCsv() {
-    const blob = new Blob([toCsv(list)], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `nhat-ky-lenh-${today()}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
-
-  const R = v => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${f(v, 2)}R` : '—');
-
+  const start = t => { setEdit(t.id); setForm({ ...blank(), fee: '', ...t }); document.getElementById('jf')?.scrollIntoView(); };
+  function save() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv(list)], { type: 'text/csv;charset=utf-8' })); a.download = `nhat-ky-${today()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+  const groups = [['Theo setup', groupBy(list, 'setup')], ['Theo cảm xúc', groupBy(list, 'emotion')], ['Đúng hay phá quy tắc', groupBy(list, 'followed', x => (x === 'yes' ? 'Đúng quy tắc' : 'Phá quy tắc'))]], leak = list.length >= 10 ? groups.slice(0, 2).flatMap(g => g[1]).filter(g => g.r < 0).sort((a, b) => a.r - b.r)[0] : null;
   return (
-    <main id="main" className="page">
-      <div className="wrap">
-        <header className="page-head">
-          <h1>Nhật ký lệnh</h1>
-          <p>Ghi mỗi lệnh bằng R: lãi lỗ chia cho rủi ro ban đầu. Cách đo này không phụ thuộc số vốn, nên bạn so sánh được lệnh hôm nay với lệnh ba tháng trước. Dữ liệu chỉ lưu trên trình duyệt này; xuất CSV định kỳ để giữ lại. Cách đọc các chỉ số ở <Link className="text-link" to={lessonUrl('c6-b5')}>bài 6.5</Link>.</p>
-        </header>
-
-        <section className="j-stats" aria-label="Thống kê">
-          <div className="stat"><span>Số lệnh</span><strong>{s.n}</strong></div>
-          <div className="stat"><span>Tỷ lệ thắng</span><strong>{Number.isFinite(s.wr) ? `${f(s.wr, 1)}%` : '—'}</strong></div>
-          <div className={`stat ${s.exp > 0 ? 't-target' : s.exp < 0 ? 't-stop' : ''}`}><span>Kỳ vọng mỗi lệnh</span><strong>{R(s.exp)}</strong></div>
-          <div className="stat"><span>Tổng</span><strong>{R(s.total)}</strong></div>
-          <div className="stat"><span>Profit factor</span><strong>{Number.isFinite(s.pf) ? f(s.pf, 2) : '—'}</strong></div>
-          <div className="stat"><span>Sụt giảm tối đa</span><strong>{s.n ? `−${f(s.mdd, 2)}R` : '—'}</strong></div>
-          <div className="stat"><span>Đúng quy tắc</span><strong>{Number.isFinite(s.follow) ? `${f(s.follow, 0)}%` : '—'}</strong></div>
-          <div className="stat wide"><span>R trung bình: lệnh đúng quy tắc / lệnh phá quy tắc</span><strong>{R(s.rOk)} / {R(s.rNo)}</strong></div>
+    <main id="main" className="wrap page">
+      <header className="page-h"><h1>Nhật ký lệnh</h1><p>Ghi bằng R để so được các lệnh với nhau dù vốn thay đổi. Cách đọc các con số ở <Link to={lessonUrl('c6-b5')}>bài {lessonNum('c6-b5')}</Link>.</p></header>
+      {all.length > 0 && <div className="part-act"><div className="seg" role="group" aria-label="Lọc theo tài khoản">{[['all', 'Tất cả'], ['demo', 'Demo'], ['real', 'Tiền thật']].map(([k, t]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{t}</button>)}</div></div>}
+      {s.n > 0 && (
+        <section className="sec" aria-label="Thống kê">
+          <dl className="given"><div><dt>Số lệnh</dt><dd>{s.n}</dd></div><div><dt>Kỳ vọng mỗi lệnh</dt><dd className={s.exp > 0 ? 't-target' : 't-stop'}>{rFmt(s.exp)}</dd></div><div><dt>Sai số chuẩn</dt><dd>{Number.isFinite(s.se) ? `${f(s.se)}R` : 'Cần 2 lệnh'}</dd></div><div><dt>Tỷ lệ thắng</dt><dd>{pct(s.wr, 0)}</dd></div><div><dt>Profit factor</dt><dd>{Number.isFinite(s.pf) ? f(s.pf) : 'Chưa có lệnh lỗ'}</dd></div><div><dt>Sụt sâu nhất</dt><dd>{f(s.mdd)}R</dd></div><div><dt>Đúng quy tắc</dt><dd>{pct(s.follow, 0)}</dd></div><div><dt>Tổng</dt><dd>{rFmt(s.total)}</dd></div></dl>
+          <p className="sub">{s.n < 30 ? `Mới có ${s.n} lệnh. Đủ 30 lệnh thì mới đánh giá được kỷ luật.` : s.n < 100 ? `${s.n} lệnh đủ để đánh giá kỷ luật (cần đúng quy tắc từ 90%). Muốn nói về lợi thế cần từ 100 lệnh.` : s.exp - 2 * s.se > 0 ? `Trung bình trừ 2 sai số chuẩn là ${rFmt(s.exp - 2 * s.se)}, lớn hơn 0. Còn phải so với vào lệnh ngẫu nhiên.` : `Trung bình trừ 2 sai số chuẩn là ${rFmt(s.exp - 2 * s.se)}, chưa lớn hơn 0: chưa đủ bằng chứng có lợi thế.`}{leak && ` Nhóm mất nhiều nhất: "${leak.k}", ${rFmt(leak.r)} qua ${leak.n} lệnh.`}</p>
+          {s.n >= 3 && <Curve y={s.curve} />}
+          <div className="three">{groups.map(([t, g]) => <div key={t}><h3>{t}</h3><table className="plain"><tbody>{g.map(x => <tr key={x.k}><th scope="row">{x.k}</th><td className="num">{x.n} lệnh</td><td className={`num ${x.r > 0 ? 't-target' : 't-stop'}`}>{rFmt(x.r)}</td></tr>)}</tbody></table></div>)}</div>
         </section>
-        {s.n > 0 && s.n < 30 && <p className="j-hint">Mới có {s.n} lệnh. Dưới 30 lệnh, các chỉ số trên dao động rất mạnh và chưa nói được nhiều về hệ thống của bạn.</p>}
-
-        <div className="j-grid">
-          <form className="j-form" onSubmit={submit} aria-labelledby="jf-h">
-            <h2 id="jf-h">Ghi lệnh mới</h2>
-            <div className="j-fields">
-              <label className="field"><span className="field-l">Ngày</span><span className="field-in"><input type="date" value={form.date} onChange={e => set('date', e.target.value)} /></span></label>
-              <label className="field"><span className="field-l">Cặp</span><span className="field-in"><input value={form.pair} onChange={e => set('pair', e.target.value.toUpperCase())} maxLength={20} /></span></label>
-              <div className="field seg-field" role="group" aria-label="Hướng lệnh"><span className="field-l">Hướng</span>
-                <span className="seg">{[['long', 'Long'], ['short', 'Short']].map(([k, t]) => <button key={k} type="button" aria-pressed={form.side === k} className={form.side === k ? 'on' : ''} onClick={() => set('side', k)}>{t}</button>)}</span>
-              </div>
-              <label className="field"><span className="field-l">Setup</span><span className="field-in"><select value={form.setup} onChange={e => set('setup', e.target.value)}>{SETUPS.map(x => <option key={x}>{x}</option>)}</select></span></label>
-              <label className="field"><span className="field-l">Giá vào</span><span className="field-in"><input inputMode="decimal" value={form.entry} onChange={e => set('entry', e.target.value)} /></span></label>
-              <label className="field"><span className="field-l">Dừng lỗ ban đầu</span><span className="field-in"><input inputMode="decimal" value={form.stop} onChange={e => set('stop', e.target.value)} /></span></label>
-              <label className="field"><span className="field-l">Giá thoát</span><span className="field-in"><input inputMode="decimal" value={form.exit} onChange={e => set('exit', e.target.value)} /></span></label>
-              <label className="field"><span className="field-l">Cảm xúc khi vào lệnh</span><span className="field-in"><select value={form.emotion} onChange={e => set('emotion', e.target.value)}>{EMOTIONS.map(x => <option key={x}>{x}</option>)}</select></span></label>
-              <div className="field seg-field" role="group" aria-label="Đúng quy tắc"><span className="field-l">Làm đúng quy tắc?</span>
-                <span className="seg">{[['yes', 'Có'], ['no', 'Không']].map(([k, t]) => <button key={k} type="button" aria-pressed={form.followed === k} className={form.followed === k ? 'on' : ''} onClick={() => set('followed', k)}>{t}</button>)}</span>
-              </div>
-              <label className="field wide"><span className="field-l">Ghi chú: lý do vào, điều học được</span><span className="field-in"><textarea rows="3" value={form.note} onChange={e => set('note', e.target.value)} /></span></label>
-            </div>
-            <div className="j-submit">
-              <span className={`j-preview ${preview > 0 ? 't-target' : preview < 0 ? 't-stop' : ''}`}>Kết quả: <strong>{R(preview)}</strong></span>
-              <button className="btn btn-brand" type="submit"><IPlus />Ghi vào nhật ký</button>
-            </div>
-          </form>
-
-          <section className="j-list" aria-labelledby="jl-h">
-            <div className="j-list-head">
-              <h2 id="jl-h">Các lệnh đã ghi</h2>
-              {list.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv}><IDownload />Xuất CSV</button>}
-            </div>
-            {list.length === 0 ? (
-              <p className="empty">Chưa có lệnh nào. Ghi lệnh đầu tiên, kể cả lệnh trên tài khoản demo, để bắt đầu có dữ liệu thật về chính bạn.</p>
-            ) : (
-              <div className="table-wrap"><table className="j-table">
-                <thead><tr><th scope="col">Ngày</th><th scope="col">Lệnh</th><th scope="col">Setup</th><th scope="col">R</th><th scope="col">Quy tắc</th><th scope="col"><span className="visually-hidden">Xoá</span></th></tr></thead>
-                <tbody>
-                  {list.map(t => {
-                    const r = rOf(t);
-                    return (
-                      <tr key={t.id}>
-                        <td>{t.date.split('-').reverse().join('/')}</td>
-                        <td><strong>{t.pair}</strong> <span className={`side ${t.side}`}>{t.side === 'long' ? 'Long' : 'Short'}</span><small>{t.emotion}{t.note ? `. ${t.note}` : ''}</small></td>
-                        <td>{t.setup}</td>
-                        <td className={r > 0 ? 't-target' : 't-stop'}><strong>{R(r)}</strong></td>
-                        <td>{t.followed === 'yes' ? 'Đúng' : <span className="t-stop">Phá</span>}</td>
-                        <td><button type="button" className="icon-btn sm" aria-label={`Xoá lệnh ${t.pair} ngày ${t.date}`} onClick={() => { if (confirm('Xoá lệnh này khỏi nhật ký?')) journal.remove(t.id); }}><ITrash /></button></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table></div>
-            )}
-          </section>
+      )}
+      <form className="part" id="jf" onSubmit={submit} noValidate>
+        <header><div><h2>{edit ? 'Sửa lệnh' : 'Ghi lệnh mới'}</h2></div></header>
+        <div className="part-body"><div className="fields">
+          <F l="Ngày"><input type="date" value={form.date} onChange={e => set('date', e.target.value)} /></F>
+          <F l="Cặp"><input value={form.pair} maxLength={20} onChange={e => set('pair', e.target.value.toUpperCase())} /></F>
+          <Seg l="Tài khoản" v={form.mode || 'demo'} o={[['demo', 'Demo'], ['real', 'Tiền thật']]} on={v => set('mode', v)} />
+          <Seg l="Hướng" v={form.side} o={[['long', 'Long'], ['short', 'Short']]} on={v => set('side', v)} />
+          <F l="Giá vào"><input inputMode="decimal" value={form.entry} onChange={e => set('entry', e.target.value)} /></F>
+          <F l="Dừng lỗ lúc mở lệnh"><input inputMode="decimal" value={form.stop} onChange={e => set('stop', e.target.value)} /></F>
+          <F l="Giá thoát" hint="Thoát nhiều phần: ghi giá trung bình"><input inputMode="decimal" value={form.exit} onChange={e => set('exit', e.target.value)} /></F>
+          <F l="Phí mỗi chiều (%)"><input inputMode="decimal" value={form.fee} onChange={e => set('fee', e.target.value)} /></F>
+          <F l="Setup"><select value={form.setup} onChange={e => set('setup', e.target.value)}>{SETUPS.map(x => <option key={x}>{x}</option>)}</select></F>
+          <F l="Cảm xúc khi vào"><select value={form.emotion} onChange={e => set('emotion', e.target.value)}>{EMO.map(x => <option key={x}>{x}</option>)}</select></F>
+          <Seg l="Làm đúng quy tắc?" v={form.followed} o={[['yes', 'Có'], ['no', 'Không']]} on={v => set('followed', v)} />
+          {form.followed === 'no' && <F l="Phá quy tắc nào"><select value={form.broke} onChange={e => set('broke', e.target.value)}>{BROKE.map(x => <option key={x}>{x}</option>)}</select></F>}
+          <F l="Lý do vào và điều học được" wide><textarea rows="2" value={form.note} onChange={e => set('note', e.target.value)} /></F>
         </div>
-      </div>
+        {err && <p className="err" role="alert">{err}</p>}
+        <div className="part-act"><button className="btn primary" type="submit">{edit ? 'Lưu thay đổi' : 'Ghi lệnh'}</button>{edit && <button type="button" className="btn" onClick={() => { setEdit(null); setForm(blank()); }}>Bỏ sửa</button>}{Number.isFinite(r) && <span>Kết quả <strong className={r > 0 ? 't-target' : 't-stop'}>{rFmt(r)}</strong></span>}</div></div>
+      </form>
+      <section className="sec"><div className="sec-h"><h2>Các lệnh đã ghi</h2>{list.length > 0 && <button type="button" className="btn" onClick={save}>Tải CSV</button>}</div>
+        {!list.length ? <p className="empty">{all.length ? 'Không có lệnh nào thuộc loại tài khoản này.' : 'Chưa có lệnh nào. Bắt đầu từ lệnh demo gần nhất của bạn; nếu chưa có, chạy thử vài lệnh trong phòng luyện.'}</p> : (
+          <ul className="trades">{list.map(t => { const x = rOf(t); return <li key={t.id}><div><strong>{t.pair} {t.side}</strong><span>{day(t.date)}, {t.mode === 'real' ? 'tiền thật' : t.mode === 'demo' ? 'demo' : 'chưa ghi loại tài khoản'}</span></div><div><span>{t.setup}</span><span>{t.emotion}{t.followed !== 'yes' ? `. Phá quy tắc${t.broke ? `: ${t.broke.toLowerCase()}` : ''}` : ''}</span>{t.note && <p>{t.note}</p>}</div><b className={`num ${x > 0 ? 't-target' : 't-stop'}`}>{rFmt(x)}</b><div className="ta"><button type="button" className="link-btn" onClick={() => start(t)}>Sửa</button><button type="button" className="link-btn danger" onClick={() => { if (confirm(`Xóa lệnh ${t.pair} ngày ${day(t.date)}?`)) journal.remove(t.id); }}>Xóa</button></div></li>; })}</ul>)}
+      </section>
     </main>
   );
 }

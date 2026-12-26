@@ -1,4 +1,5 @@
 // Hình minh hoạ vẽ sẵn cho bài học. Tên hình: xem src/data/SCHEMA.md (FIGURES).
+import { Html } from './Visuals.jsx';
 import { walk, ema, rsi, scale, Candles, Level, Zone, Line, Mark, Arrow, fmt } from './Chart.jsx';
 
 function Svg({ w = 520, h = 280, label, children }) {
@@ -59,7 +60,7 @@ function CandlePatterns() {
   const pats = [
     { t: 'Doji', d: 'Lưỡng lự', c: [[50, 54, 44, 49], [49, 55, 43, 49.4]] },
     { t: 'Búa', d: 'Sau giảm, từ chối giá thấp', c: [[56, 57, 50, 51], [51, 52, 44, 46], [46, 48.4, 36, 48]] },
-    { t: 'Sao băng', d: 'Sau tăng, từ chối giá cao', c: [[40, 46, 39, 45], [45, 50, 44, 49], [49, 60, 48, 48.6]] },
+    { t: 'Sao băng', d: 'Sau tăng, từ chối giá cao', c: [[40, 46, 39, 45], [45, 50, 44, 49], [49, 60, 47.4, 48]] },
     { t: 'Nhấn chìm tăng', d: 'Thân xanh bao trọn thân đỏ', c: [[54, 55, 47, 48], [49, 50, 44, 46], [45, 56, 44.5, 55]] },
     { t: 'Nhấn chìm giảm', d: 'Thân đỏ bao trọn thân xanh', c: [[42, 49, 41, 48], [47, 53, 46, 52], [53, 54, 41, 42]] }
   ];
@@ -627,7 +628,7 @@ export default function Figure({ name, caption }) {
   return (
     <figure className="fig">
       <div className="fig-scroll"><F /></div>
-      {caption && <figcaption dangerouslySetInnerHTML={{ __html: caption }} />}
+      {caption && <Html as="figcaption" html={caption} />}
     </figure>
   );
 }

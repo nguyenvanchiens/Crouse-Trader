@@ -1,55 +1,31 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { C, flat, BRAND, COURSE_TITLE, lessonUrl, lessonNum, totalMinutes, fmtMin } from '../lib/course.js';
-import { progress, learner, useStore } from '../lib/store.js';
+import { BRAND, C, COURSE_TITLE, flat } from '../lib/course.js';
+import { courseDone, examBest, moduleState, nextStep, oldCompletedAt, project, projectOk, SKILLS, skills } from '../lib/progress.js';
+import { learner, useStore } from '../lib/store.js';
 import { BrandMark } from '../components/Visuals.jsx';
+import { ICheck } from '../components/Icons.jsx';
+import { useTitle } from '../lib/ui.jsx';
 
-// Mã chứng nhận: băm FNV-1a từ tên và thời điểm hoàn thành
-function certCode(name, at) {
+// Mã nhận dạng: băm FNV-1a từ tên và thời điểm. Chỉ để phân biệt các bản in, không phải chữ ký xác thực.
+function code(name, at) {
   let h = 2166136261;
   for (const ch of name + at) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return 'SL-' + (h >>> 0).toString(36).toUpperCase().padStart(7, '0');
+  return `SL-${(h >>> 0).toString(36).toUpperCase().padStart(7, '0')}`;
 }
-
 export default function Certificate() {
   useStore();
-  useEffect(() => { document.title = `Chứng nhận hoàn thành | ${BRAND}`; }, []);
-  const at = progress.completedAt();
-
-  if (!at) {
-    const nxt = progress.next();
-    return (
-      <main id="main" className="wrap cert-page">
-        <div className="cert-locked">
-          <h1>Chứng nhận chưa mở khoá</h1>
-          <p>Bạn còn {flat.length - progress.total()} bài nữa. Đánh dấu hoàn thành cả {flat.length} bài để nhận chứng nhận có tên mình.</p>
-          <Link className="btn btn-brand" to={lessonUrl(nxt.id)}>Học tiếp bài {lessonNum(nxt)}</Link>
-        </div>
-      </main>
-    );
-  }
-
-  const me = learner.get() || {};
-  const name = me.name || `Học viên ${BRAND}`;
-  const date = new Date(at).toLocaleDateString('vi-VN', { day: 'numeric', month: 'long', year: 'numeric' });
-
+  useTitle('Chứng nhận');
+  const done = courseDone(), old = oldCompletedAt(), nx = nextStep(), me = learner.get() || {}, name = me.name || `Người học ${BRAND}`, ex = examBest();
+  const need = [...C.map(m => [moduleState(m).done, `Module ${m.no}: ${m.name}`, `${moduleState(m).passed}/${m.lessons.length} bài, ${projectOk(m.id) ? 'đã' : 'chưa'} đạt dự án`]), [!!ex, 'Bài thi cuối khóa', ex ? `${ex.tot}/30` : 'Chưa đạt'], [projectOk('ho-so'), 'Hồ sơ trader', projectOk('ho-so') ? 'Đã hoàn thành' : 'Chưa hoàn thành'], ...skills().map(s => [s.ok, s.name, s.text])];
+  const at = done ? Math.max(project('ho-so').ok, ex.at) : old;
+  if (!done && !old) return <main id="main" className="wrap page narrow"><header className="page-h"><h1>Chứng nhận</h1><p>Chứng nhận chỉ mở khi bạn chứng minh được từng mục dưới đây. Không có đường tắt bằng cách bấm hoàn thành.</p></header><ul className="checks">{need.map(([ok, t, d]) => <li key={t} className={ok ? 'ok' : 'wait'}><span className="ci">{ok && <ICheck />}</span><strong>{t}</strong><span>{d}</span></li>)}</ul><div className="part-act"><Link className="btn primary" to={nx.url}>{nx.cta}</Link></div></main>;
   return (
-    <main id="main" className="wrap cert-page">
-      <div className="cert-tools">
-        <p>{!me.name && <>Chưa có tên trên chứng nhận. <Link className="text-link" to="/hoc-cua-toi">Thêm tên ở trang Học của tôi</Link>.</>}</p>
-        <button className="btn btn-dark" type="button" onClick={() => window.print()}>In hoặc lưu PDF</button>
-      </div>
-      <article className="certificate" aria-label="Chứng nhận hoàn thành">
-        <div className="top"><span className="brand"><BrandMark /><span>{BRAND}</span></span><small>Mã chứng nhận: {certCode(name, at)}</small></div>
-        <div className="mid">
-          <small>Chứng nhận hoàn thành khóa học trao cho</small>
-          <div className="name">{name}</div>
-          <div className="course">{COURSE_TITLE}</div>
-          <p className="desc">Đã hoàn thành {flat.length} bài học trong {C.length} chương ({fmtMin(totalMinutes())} nội dung): {C.map(t => t.title).join('; ')}.</p>
-        </div>
-        <div className="bottom"><div>Ngày hoàn thành<strong>{date}</strong></div><div className="r">Cấp bởi<strong>{BRAND}</strong></div></div>
-        <p className="cert-note">Chứng nhận xác nhận việc hoàn thành nội dung học, không phải chứng chỉ hành nghề hay giấy phép tư vấn đầu tư.</p>
-      </article>
+    <main id="main" className="wrap page">
+      <div className="part-act no-print"><button type="button" className="btn primary" onClick={() => print()}>In hoặc lưu PDF</button>{!me.name && <Link to="/hoc-cua-toi">Thêm tên của bạn</Link>}{!done && <p>Bạn đã đọc hết bản cũ của khóa. Bản mới yêu cầu làm được, nên giấy này chỉ xác nhận việc đọc. <Link to={nx.url}>{nx.cta}</Link></p>}</div>
+      <article className="cert"><header><BrandMark /><span>{BRAND}</span><small>Mã {code(name, at)}</small></header>
+        <p>{done ? 'Chứng nhận hoàn thành' : 'Xác nhận đã đọc (bản 2026-09)'}</p><h1>{name}</h1><p className="lede">{COURSE_TITLE}</p>
+        {done ? <><p>Đã đạt {flat.length} bài, {C.length} dự án module, bài thi {ex.tot}/30, hồ sơ tổng hợp và chứng minh năm năng lực:</p><ul>{SKILLS.map(s => <li key={s.id}>{s.name}</li>)}</ul></> : <p>Đã đọc đủ {flat.length} bài của bản đầu tiên. Bản này chưa kiểm tra năng lực thực hành.</p>}
+        <footer><span>Ngày {new Date(at).toLocaleDateString('vi-VN', { day: 'numeric', month: 'long', year: 'numeric' })}</span><span>Kết quả do trình duyệt người học ghi lại, không phải chứng chỉ hành nghề hay giấy phép tư vấn đầu tư.</span></footer></article>
     </main>
   );
 }

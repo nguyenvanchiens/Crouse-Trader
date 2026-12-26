@@ -4,7 +4,7 @@ import { Html } from './Visuals.jsx';
 import Figure from './Figures.jsx';
 import { ToolBlock } from './Tools.jsx';
 import { checks } from '../lib/store.js';
-import { ICalc, ICheck, IDoc, IFormula, IInfo, IRisk, ITip, IWarn } from './Icons.jsx';
+import { IInfo, IRisk, ITip, IWarn } from './Icons.jsx';
 
 const TONE = {
   tip: { Icon: ITip, title: 'Mẹo' },
@@ -13,111 +13,85 @@ const TONE = {
   risk: { Icon: IRisk, title: 'Cảnh báo rủi ro' }
 };
 
-function Checklist({ b, storeKey }) {
+export function Checklist({ items, title, storeKey, doneText, waitText, children }) {
   const [state, setState] = useState(() => checks.get(storeKey));
-  const items = b.items || [];
   const done = items.filter((_, i) => state[i]).length;
-  function toggle(i) {
-    const next = items.map((_, k) => (k === i ? !state[k] : !!state[k]));
-    setState(next);
-    checks.set(storeKey, next);
-  }
+  const set = next => { setState(next); checks.set(storeKey, next); };
   return (
-    <div className="box checklist">
-      <div className="box-title"><ICheck />{b.title || 'Checklist'}<span className="count">{done}/{items.length}</span></div>
+    <div className="checklist">
+      <div className="ck-head"><strong>{title || 'Checklist'}</strong><span className="num">{done}/{items.length}</span></div>
       <ul>
         {items.map((it, i) => (
-          <li key={i}>
-            <label className={state[i] ? 'on' : ''}>
-              <input type="checkbox" checked={!!state[i]} onChange={() => toggle(i)} />
-              <Html html={it} />
-            </label>
-          </li>
+          <li key={i}><label className={state[i] ? 'on' : ''}><input type="checkbox" checked={!!state[i]} onChange={() => set(items.map((_, k) => (k === i ? !state[k] : !!state[k])))} /><Html html={it} /></label></li>
         ))}
       </ul>
-      {done === items.length && items.length > 0 && <p className="check-done">Đủ điều kiện theo checklist. Vẫn chỉ vào lệnh với khối lượng đã tính.</p>}
-      {done < items.length && done > 0 && <p className="check-wait">Còn {items.length - done} mục chưa đạt. Một mục chưa đạt là đủ lý do để không vào lệnh.</p>}
+      <div className="ck-foot">
+        <p role="status">{done === items.length ? doneText || 'Đủ điều kiện theo checklist. Vẫn chỉ vào lệnh với khối lượng đã tính.' : waitText || `Còn ${items.length - done} mục. Một mục chưa đạt là đủ lý do để không vào lệnh.`}</p>
+        {done > 0 && <button type="button" className="link-btn" onClick={() => set([])}>Bỏ chọn tất cả</button>}
+        {children}
+      </div>
     </div>
   );
 }
 
-function Block({ b, num, hIndex, storeKey }) {
+function Block({ b, hIndex, i, lessonId }) {
   switch (b.type) {
-    case 'h':
-      return <h2 id={`muc-${hIndex}`}><span className="hn" aria-hidden="true">{num}.{hIndex}</span><Html html={b.text} /></h2>;
-    case 'p':
-      return <Html as="p" html={b.text} />;
-    case 'list': {
-      const Tag = b.ordered ? 'ol' : 'ul';
-      return <Tag>{(b.items || []).map((it, i) => <Html as="li" key={i} html={it} />)}</Tag>;
-    }
+    case 'h': return <Html as="h2" id={`muc-${hIndex}`} html={b.text} />;
+    case 'p': return <Html as="p" html={b.text} />;
+    case 'list': { const Tag = b.ordered ? 'ol' : 'ul'; return <Tag>{(b.items || []).map((it, k) => <Html as="li" key={k} html={it} />)}</Tag>; }
     case 'callout': {
-      const tone = TONE[b.tone] ? b.tone : 'note';
-      const { Icon, title } = TONE[tone];
-      return <div className={`box callout ${tone}`}><div className="box-title"><Icon />{b.title || title}</div><Html as="div" html={b.text} /></div>;
+      const tone = TONE[b.tone] ? b.tone : 'note', { Icon, title } = TONE[tone];
+      return <aside className={`callout ${tone}`}><p className="ct"><Icon />{b.title || title}</p><Html as="div" html={b.text} /></aside>;
     }
-    case 'example':
-      return <div className="box example"><div className="box-title"><IDoc />{b.title || 'Ví dụ'}</div><Html as="div" html={b.text} /></div>;
-    case 'analogy':
-      return <Html as="div" className="box analogy" html={b.text} />;
-    case 'quote':
-      return <blockquote className="quote"><Html as="p" html={b.text} />{b.cite && <Html as="cite" html={b.cite} />}</blockquote>;
+    case 'example': return <div className="example"><p className="ct">{b.title || 'Ví dụ'}</p><Html as="div" html={b.text} /></div>;
+    case 'analogy': return <Html as="p" className="analogy" html={b.text} />;
+    case 'quote': return <blockquote><Html as="p" html={b.text} />{b.cite && <Html as="cite" html={b.cite} />}</blockquote>;
     case 'table':
       return (
-        <div className="table-wrap"><table>
-          <thead><tr>{(b.head || []).map((h, i) => <Html as="th" scope="col" key={i} html={h} />)}</tr></thead>
-          <tbody>{(b.rows || []).map((r, i) => <tr key={i}>{r.map((c, j) => <Html as="td" key={j} html={String(c)} />)}</tr>)}</tbody>
+        <div className="table-wrap" tabIndex="0" role="group" aria-label="Bảng, cuộn ngang nếu bị che"><table>
+          <thead><tr>{(b.head || []).map((h, k) => <Html as="th" scope="col" key={k} html={h} />)}</tr></thead>
+          <tbody>{(b.rows || []).map((r, k) => <tr key={k}>{r.map((c, j) => <Html as="td" key={j} html={String(c)} />)}</tr>)}</tbody>
         </table></div>
       );
-    case 'steps':
-      return <ol className="steps">{(b.items || []).map((s, i) => <li key={i}><Html as="strong" html={s.title} /><Html html={s.text} /></li>)}</ol>;
+    case 'steps': return <ol className="steps">{(b.items || []).map((s, k) => <li key={k}><Html as="strong" html={s.title} /><Html as="p" html={s.text} /></li>)}</ol>;
     case 'formula':
       return (
-        <div className="box formula">
-          <div className="box-title"><IFormula />{b.title || 'Công thức'}</div>
-          <Html as="div" className="expr" html={b.expr} />
-          {b.vars && b.vars.length > 0 && (
-            <dl className="vars">{b.vars.map(([k, d], i) => <div key={i}><Html as="dt" html={k} /><Html as="dd" html={d} /></div>)}</dl>
-          )}
+        <div className="formula">
+          <p className="ct">{b.title || 'Công thức'}</p>
+          <Html as="p" className="expr" html={b.expr} />
+          {b.vars?.length > 0 && <dl>{b.vars.map(([k, d], j) => <div key={j}><Html as="dt" html={k} /><Html as="dd" html={d} /></div>)}</dl>}
           {b.note && <Html as="p" className="f-note" html={b.note} />}
         </div>
       );
     case 'calc':
       return (
-        <div className="box calc">
-          <div className="box-title"><ICalc />{b.title || 'Tính thử'}</div>
-          <table className="calc-t"><tbody>
-            {(b.rows || []).map((r, i) => <tr key={i}><Html as="th" scope="row" html={String(r[0])} /><Html as="td" html={String(r[1] ?? '')} /></tr>)}
-          </tbody></table>
+        <div className="calc">
+          <p className="ct">{b.title || 'Tính thử'}</p>
+          <table><tbody>{(b.rows || []).map((r, k) => <tr key={k}><Html as="th" scope="row" html={String(r[0])} /><Html as="td" html={String(r[1] ?? '')} /></tr>)}</tbody></table>
           {b.result && <Html as="p" className="calc-r" html={b.result} />}
         </div>
       );
     case 'scenario':
       return (
         <div className="scenario">
-          <div className="sc-head"><strong><Html html={b.title || 'Tình huống'} /></strong>{b.setup && <Html as="p" html={b.setup} />}</div>
+          <Html as="p" className="ct" html={b.title || 'Tình huống'} />
+          {b.setup && <Html as="p" html={b.setup} />}
           <div className="sc-cols">
-            <div className="sc bad"><div className="sc-label">Trader cảm tính</div><Html as="div" html={b.bad} /></div>
-            <div className="sc good"><div className="sc-label">Trader có kế hoạch</div><Html as="div" html={b.good} /></div>
+            <div className="bad"><p className="sl">Làm theo cảm xúc</p><Html as="div" html={b.bad} /></div>
+            <div className="good"><p className="sl">Làm theo kế hoạch</p><Html as="div" html={b.good} /></div>
           </div>
         </div>
       );
-    case 'figure':
-      return <Figure name={b.name} caption={b.caption} />;
-    case 'tool':
-      return <ToolBlock name={b.name} note={b.note} />;
-    case 'checklist':
-      return <Checklist b={b} storeKey={storeKey} />;
-    default:
-      return b.text ? <Html as="p" html={b.text} /> : null;
+    case 'figure': return <Figure name={b.name} caption={b.caption} />;
+    case 'tool': return <ToolBlock name={b.name} note={b.note} />;
+    case 'checklist': return <Checklist items={b.items} title={b.title} doneText={b.doneText} waitText={b.waitText} storeKey={`${lessonId}:${b.key ?? i}`} />;
+    case 'more':
+      return <details className="more"><summary>{b.title}</summary><div>{b.blocks.map((x, k) => <Block key={k} b={x} i={`${i}m${k}`} lessonId={lessonId} hIndex={`${hIndex}-${k}`} />)}</div></details>;
+    default: return b.text ? <Html as="p" html={b.text} /> : null;
   }
 }
 
-export default function LessonBlocks({ blocks, num, lessonId }) {
+export default function LessonBlocks({ blocks, lessonId }) {
   let h = 0;
-  return (
-    <div className="prose">
-      {blocks.map((b, i) => <Block key={i} b={b} num={num} hIndex={b.type === 'h' ? ++h : h} storeKey={`${lessonId}:${i}`} />)}
-    </div>
-  );
+  return <>{blocks.map((b, i) => <Block key={i} b={b} i={i} hIndex={b.type === 'h' ? ++h : h} lessonId={lessonId} />)}</>;
 }
